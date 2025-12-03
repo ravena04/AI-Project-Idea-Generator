@@ -6,7 +6,7 @@ btn.addEventListener('click', async () => {
   const topic = document.getElementById('topic').value.trim();
 
   try {
-    const response = await fetch('http://localhost:5000/generate', {
+    const response = await fetch('/generate', {   // ⬅ FIXED
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ topic })
