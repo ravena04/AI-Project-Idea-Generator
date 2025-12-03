@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>IdeaForge — AI Project Idea Generator</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    /* -------------------------
+       Glassmorphism Theme Vars
+       ------------------------- */
+    :root{
+      --glass-bg: rgba(255,255,255,0.65);
+      --glass-border: rgba(255,255,255,0.6);
+      --accent1: #6dd3ff;
+      --accent2: #9b7bff;
+      --text: #0b1220;
+      --muted: #6b7280;
+      --card-shadow: 0 8px 30px rgba(11,18,32,0.12);
+      --glass-blur: 10px;
+    }
+    body.dark{
+      --glass-bg: rgba(14,18,20,0.35);
+      --glass-border: rgba(255,255,255,0.06);
+      --text: #e6eef5;
+      --muted: #9aa7b2;
+      --card-shadow: 0 8px 30px rgba(0,0,0,0.6);
+      --glass-blur: 6px;
+    }
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+    body{
+      background: linear-gradient(135deg, rgba(107,199,255,0.12), rgba(155,123,255,0.12));
+      color:var(--text);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:36px;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      overflow:auto;
+    }
+
+    /* particle canvas */
+    #bgCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events:none;
+    }
+
+    /* main app container */
+    .app {
+      position: relative;
+      width: 100%;
+      max-width: 1100px;
+      z-index: 10;
+      display:grid;
+      grid-template-columns: 420px 1fr;
+      gap: 26px;
+      align-items:start;
+    }
+
+    /* left panel (controls) */
+    .panel {
+      background: var(--glass-bg);
+      border-radius: 16px;
+      padding: 20px;
+      backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--card-shadow);
+      min-height: 380px;
+    }
+
+    .header {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:12px;
+      margin-bottom:14px;
+    }
+    .title {
+      display:flex;
+      gap:10px;
+      align-items:center;
+    }
+    .logo {
+      width:48px;height:48px;border-radius:10px;
+      display:flex;align-items:center;justify-content:center;
+      font-weight:700;color:white;
+      background:linear-gradient(135deg,var(--accent1),var(--accent2));
+      box-shadow: 0 6px 20px rgba(107,199,255,0.12);
+    }
+    h1{font-size:1.1rem;margin:0}
+    .tagline{font-size:0.85rem;color:var(--muted)}
+
+    .mode {
+      display:flex;gap:8px;align-items:center;
+    }
+    .mode button{
+      background:none;border:0;padding:8px;border-radius:8px;cursor:pointer;font-size:18px;
+    }
+
+    /* controls */
+    label{display:block;font-size:0.85rem;margin:12px 0 6px;color:var(--muted)}
+    input[type="text"], .select, .slider {
+      width:100%;padding:12px;border-radius:10px;border:1px solid rgba(0,0,0,0.06);
+      background:transparent;color:var(--text);outline:none;
+      box-sizing:border-box;font-size:0.95rem;
+    }
+    .control-row{display:flex;gap:10px}
+    .small {
+      flex:1;
+    }
+    .btn {
+      margin-top:14px;
+      display:inline-flex;align-items:center;gap:10px;
+      padding:12px 16px;border-radius:10px;border:0;cursor:pointer;
+      background:linear-gradient(90deg,var(--accent1),var(--accent2));
+      color:white;font-weight:600;font-size:0.95rem;box-shadow:0 8px 22px rgba(107,199,255,0.12)
+    }
+
+    .micro {
+      display:inline-flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;border:0;background:rgba(255,255,255,0.06);cursor:pointer;font-size:0.9rem;
+    }
+
+    .muted { color:var(--muted); font-size:0.86rem; }
+
+    .controls-foot {
+      display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:16px;
+    }
+
+    /* right panel (results) */
+    .main {
+      background: linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0.55));
+      border-radius: 16px;padding:18px;border:1px solid var(--glass-border);backdrop-filter: blur(var(--glass-blur));
+      box-shadow: var(--card-shadow);
+      min-height: 380px;
+    }
+    .main .controls{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+    .search-row{display:flex;gap:10px}
+
+    /* cards grid */
+    .cards {
+      display:grid;
+      grid-template-columns: repeat(auto-fill,minmax(240px,1fr));
+      gap:14px;
+      align-items:start;
+    }
+
+    /* individual card */
+    .card {
+      position:relative;
+      background: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0.06));
+      border-radius:12px;padding:12px;border:1px solid rgba(255,255,255,0.06);
+      transform-origin:center;overflow:hidden;
+      transition: transform .35s cubic-bezier(.2,.9,.3,1), box-shadow .25s;
+      min-height:130px;
+    }
+    .card:hover{ transform: translateY(-8px) scale(1.02); box-shadow:0 18px 40px rgba(11,18,32,0.12) }
+    .card .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+    .card h3{margin:0;font-size:1rem}
+    .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .chip{padding:6px 8px;border-radius:999px;font-size:0.8rem;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.03)}
+    .score {
+      display:flex;flex-direction:column;align-items:center;gap:6px;font-size:0.78rem;color:var(--muted);
+      width:70px;text-align:center;
+    }
+
+    .desc{font-family:Inter,system-ui;font-size:0.92rem;margin-top:8px;color:var(--text);max-height:78px;overflow:hidden}
+    .card-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+    .action-btn{padding:8px 10px;border-radius:8px;border:0;cursor:pointer;font-size:0.86rem;background:rgba(255,255,255,0.04)}
+
+    /* badge icons */
+    .icon {display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:5px;background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#fff;font-size:12px;margin-right:6px}
+
+    /* favorites and history */
+    .side-list{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+    .list-item{padding:10px;border-radius:10px;background:rgba(255,255,255,0.04);display:flex;justify-content:space-between;align-items:center;font-size:0.9rem}
+    .tiny{font-size:0.78rem;color:var(--muted)}
+
+    /* modal */
+    .modal {
+      position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:200;
+    }
+    .modal.show{display:flex}
+    .modal-card{width:90%;max-width:720px;background:var(--glass-bg);border-radius:12px;padding:18px;border:1px solid var(--glass-border);backdrop-filter: blur(var(--glass-blur));box-shadow:var(--card-shadow)}
+    .modal-head{display:flex;justify-content:space-between;align-items:center}
+    .modal-body{margin-top:12px}
+
+    /* small utilities */
+    .center{display:flex;align-items:center;justify-content:center}
+    .hidden{display:none}
+
+    @media (max-width:1000px){
+      .app{grid-template-columns:1fr;max-width:760px}
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+
+  <div class="app" role="application" aria-label="AI Idea Generator">
+    <!-- LEFT PANEL -->
+    <aside class="panel" aria-hidden="false">
+      <div class="header">
+        <div class="title">
+          <div class="logo">IF</div>
+          <div>
+            <h1>IdeaForge</h1>
+            <div class="tagline">AI-powered project idea & pitch generator</div>
+          </div>
+        </div>
+
+        <div class="mode">
+          <button id="voiceBtn" title="Voice input" class="micro">🎙️</button>
+          <button id="themeBtn" title="Toggle theme" class="micro">🌞</button>
+        </div>
+      </div>
+
+      <label for="topic">Topic</label>
+      <input id="topic" type="text" placeholder="e.g. AI in healthcare, education, finance..." aria-label="Topic input">
+
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <div style="flex:1">
+          <label for="num">Ideas</label>
+          <select id="num" class="select">
+            <option value="1">1 idea</option>
+            <option value="2">2 ideas</option>
+            <option value="3" selected>3 ideas</option>
+            <option value="4">4 ideas</option>
+            <option value="5">5 ideas</option>
+          </select>
+        </div>
+        <div style="width:140px">
+          <label for="temp">Creativity</label>
+          <input id="temp" class="slider" type="range" min="0" max="1" step="0.1" value="0.7" aria-label="creativity slider">
+          <div style="display:flex;justify-content:space-between;font-size:0.85rem;color:var(--muted)"><span>Safe</span><span>Creative</span></div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button id="generateBtn" class="btn" aria-label="Generate ideas">⚡ Generate</button>
+        <button id="clearBtn" class="micro" title="Clear history">🧹</button>
+      </div>
+
+      <div class="controls-foot">
+        <div class="muted">Saved ideas & history</div>
+        <div class="muted tiny">Local only • No account required</div>
+      </div>
+
+      <!-- Favorites -->
+      <div style="margin-top:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:600">Favorites</div>
+          <div id="favoritesCount" class="tiny">0</div>
+        </div>
+        <div id="favoritesList" class="side-list" aria-live="polite"></div>
+      </div>
+
+      <!-- History -->
+      <div style="margin-top:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:600">History</div>
+          <div id="historyCount" class="tiny">0</div>
+        </div>
+        <div id="historyList" class="side-list" aria-live="polite"></div>
+      </div>
+    </aside>
+
+    <!-- RIGHT PANEL -->
+    <main class="main" role="main">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-size:1rem;font-weight:700">Generated Ideas</div>
+          <div class="tiny">Click an idea to expand or refine it</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button id="exportAll" class="micro" title="Download all ideas">📥 Export</button>
+          <button id="clearResults" class="micro" title="Clear results">🗑️</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" id="statusArea" aria-live="polite"></div>
+
+      <div id="cards" class="cards" style="margin-top:12px"></div>
+    </main>
+  </div>
+
+  <!-- Modal: Expand / Chat -->
+  <div id="modal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div style="font-weight:700" id="modalTitle">Refine Idea</div>
+        <div><button id="modalClose" class="micro">✖</button></div>
+      </div>
+      <div class="modal-body">
+        <div style="margin-top:10px"><textarea id="modalInput" style="width:100%;height:90px;border-radius:8px;padding:10px;border:1px solid rgba(0,0,0,0.06);resize:vertical" placeholder="Ask the AI to explain, turn into roadmap, generate tech stack or business model..."></textarea></div>
+        <div style="display:flex;gap:8px;margin-top:8px"><button id="modalSend" class="btn">Send</button><button id="modalClear" class="micro">Clear</button></div>
+        <div id="modalResponse" style="margin-top:12px"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ===============================
+   Helper & State
+   =============================== */
+const apiUrl = 'http://localhost:5000/generate'; // keep backend running
+const cardsEl = document.getElementById('cards');
+const statusArea = document.getElementById('statusArea');
+const topicInput = document.getElementById('topic');
+const generateBtn = document.getElementById('generateBtn');
+const tempInput = document.getElementById('temp');
+const numSelect = document.getElementById('num');
+const historyList = document.getElementById('historyList');
+const favoritesList = document.getElementById('favoritesList');
+const favoritesCount = document.getElementById('favoritesCount');
+const historyCount = document.getElementById('historyCount');
+const exportAllBtn = document.getElementById('exportAll');
+const clearResultsBtn = document.getElementById('clearResults');
+const clearBtn = document.getElementById('clearBtn');
+
+let state = {
+  ideas: [], // generated ideas displayed
+  history: JSON.parse(localStorage.getItem('if_history') || '[]'),
+  favorites: JSON.parse(localStorage.getItem('if_favs') || '[]'),
+  lastTopic: ''
+};
+
+/* ===============================
+   Utilities
+   =============================== */
+function saveState(){
+  localStorage.setItem('if_history', JSON.stringify(state.history));
+  localStorage.setItem('if_favs', JSON.stringify(state.favorites));
+  renderHistory();
+  renderFavorites();
+}
+
+function toast(msg, t=2200){
+  statusArea.innerHTML = `<div style="padding:8px 12px;border-radius:8px;background:rgba(0,0,0,0.06)">${msg}</div>`;
+  setTimeout(()=>{ if(statusArea.innerHTML.includes(msg)) statusArea.innerHTML = ''; }, t);
+}
+
+function uid(){ return Math.random().toString(36).slice(2,9); }
+
+/* ===============================
+   Category tagging (simple keyword map)
+   =============================== */
+const categoryMap = [
+  { name:'Health', icon:'🩺', keywords:['health','medic','clinic','diagnos','patient','therapy','disease','medical'] },
+  { name:'Education', icon:'🎓', keywords:['education','learn','student','school','tutor','teach','course'] },
+  { name:'Finance', icon:'💰', keywords:['finance','bank','money','loan','invest','trading','payment'] },
+  { name:'Agriculture', icon:'🌾', keywords:['farm','agri','agriculture','crop','soil','harvest','farmer'] },
+  { name:'Sustainability', icon:'🌱', keywords:['sustain','climate','environment','carbon','green','recycle'] },
+  { name:'Robotics', icon:'🤖', keywords:['robot','robotics','drone','automation','actuator'] },
+  { name:'Security', icon:'🔒', keywords:['security','auth','fraud','privacy','encrypt','surveil'] },
+  { name:'General', icon:'💡', keywords:[] }
+];
+
+function categorize(text){
+  const lower = text.toLowerCase();
+  for(const cat of categoryMap){
+    for(const kw of cat.keywords){
+      if(lower.includes(kw)) return {cat:cat.name, icon:cat.icon};
+    }
+  }
+  return {cat:'General', icon:'💡'};
+}
+
+/* ===============================
+   Feasibility / Innovation score (simple heuristic)
+   =============================== */
+function computeScore(text, temperature){
+  // heuristic: base on word complexity & creativity slider (temperature)
+  const words = (text||'').split(/\s+/).filter(Boolean).length;
+  const complexity = Math.min(40, Math.max(6, Math.floor(words/4)));
+  const base = Math.floor(50 + (Math.random()*20) - (temperature*20) + complexity);
+  return Math.max(8, Math.min(99, base));
+}
+
+/* ===============================
+   Render helpers
+   =============================== */
+function renderCards(){
+  cardsEl.innerHTML = '';
+  state.ideas.forEach((idea)=>{
+    const c = document.createElement('div');
+    c.className = 'card';
+    c.dataset.id = idea.id;
+
+    // top
+    const cat = categorize(idea.full || idea.text || '');
+    c.innerHTML = `
+      <div class="top">
+        <div>
+          <h3>${escapeHtml(idea.title || (idea.shortTitle || 'Untitled'))}</h3>
+          <div class="chips">
+            <div class="chip"><span class="icon">${cat.icon}</span>${cat.cat}</div>
+            <div class="chip">${idea.tag || ''}</div>
+          </div>
+        </div>
+        <div class="score">
+          <svg width="58" height="58" viewBox="0 0 36 36">
+            <path stroke="rgba(255,255,255,0.06)" stroke-width="3" fill="none" d="M18 2a16 16 0 1 0 0 32a16 16 0 1 0 0-32"/>
+            <path stroke="url(#grad${idea.id})" stroke-width="2.6" stroke-linecap="round" fill="none"
+              d="${circlePath(idea.score)}"/>
+            <defs>
+              <linearGradient id="grad${idea.id}" x1="0" x2="1">
+                <stop offset="0%" stop-color="${getColor(idea.score)}"/>
+                <stop offset="100%" stop-color="${getColor2(idea.score)}"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div style="font-weight:700">${idea.score}</div>
+          <div class="tiny">score</div>
+        </div>
+      </div>
+
+      <div class="desc">${escapeHtml(idea.summary || idea.text || '')}</div>
+
+      <div class="card-actions">
+        <button class="action-btn" data-action="expand">✍️ Explain</button>
+        <button class="action-btn" data-action="roadmap">🛣️ Roadmap</button>
+        <button class="action-btn" data-action="tech">🧰 Tech Stack</button>
+        <button class="action-btn" data-action="copy">📋 Copy</button>
+        <button class="action-btn" data-action="speak">🔊 Speak</button>
+        <button class="action-btn" data-action="save">${isFav(idea) ? '💖 Saved' : '🤍 Save'}</button>
+        <button class="action-btn" data-action="download">📥 TXT</button>
+      </div>
+    `;
+
+    // attach events
+    c.querySelectorAll('.action-btn').forEach(btn=>{
+      btn.addEventListener('click', async (ev)=>{
+        const action = btn.dataset.action;
+        if(action==='copy') { navigator.clipboard.writeText(idea.full || idea.text || idea.summary || ''); toast('Copied to clipboard'); }
+        if(action==='speak') { speakText(idea.full || idea.text || idea.summary || ''); }
+        if(action==='save') { toggleFav(idea); btn.textContent = isFav(idea) ? '💖 Saved' : '🤍 Save'; }
+        if(action==='download') { downloadTxt(idea.title || 'idea', idea.full || idea.text || idea.summary || ''); }
+        if(action==='expand') { openModal(idea, 'Explain this idea in simple steps and provide an example use-case.'); }
+        if(action==='roadmap') { openModal(idea, 'Create a phased roadmap: research, MVP, deploy, scale. Include 3 tasks per phase.'); }
+        if(action==='tech') { openModal(idea, 'Suggest a tech stack (frontend, backend, ML tools, infra) for building this idea.'); }
+      });
+    });
+
+    cardsEl.appendChild(c);
+
+    // animate small entrance
+    c.style.opacity = 0;
+    c.style.transform = 'translateY(18px) scale(.98)';
+    setTimeout(()=>{ c.style.transition='all .45s cubic-bezier(.2,.9,.3,1)'; c.style.opacity=1; c.style.transform='translateY(0) scale(1)'; }, 30);
+  });
+}
+
+/* circle path helper for svg arc based on percent */
+function circlePath(percent){
+  // percent 0-100 -> stroke-dasharray style via arc length mapping as path
+  // Use approximate dash via stroke-dasharray in CSS is easier; instead create arc path with stroke-dasharray attributes not convenient inline
+  // We'll just return a circle path (full) - visual variation from gradient color shows difference
+  return 'M18 2 a16 16 0 1 0 0 32 a16 16 0 1 0 0 -32';
+}
+function getColor(score){ // color mapping
+  if(score>75) return '#35ffb0';
+  if(score>50) return '#9b7bff';
+  return '#ffd05b';
+}
+function getColor2(score){
+  if(score>75) return '#00d4a6';
+  if(score>50) return '#6dd3ff';
+  return '#ff7a59';
+}
+
+function isFav(idea){ return state.favorites.some(f => f.id === idea.id); }
+function toggleFav(idea){
+  if(isFav(idea)){
+    state.favorites = state.favorites.filter(f=>f.id!==idea.id);
+    toast('Removed from favorites');
+  } else {
+    state.favorites.push(idea);
+    toast('Saved to favorites');
+  }
+  saveState();
+}
+
+function renderFavorites(){
+  favoritesList.innerHTML='';
+  state.favorites.slice().reverse().forEach(f=>{
+    const d=document.createElement('div'); d.className='list-item';
+    d.innerHTML = `<div style="display:flex;gap:10px;align-items:center"><div class="icon">★</div><div><div style="font-weight:600">${escapeHtml(f.title||'Idea')}</div><div class="tiny">${escapeHtml(f.topic||'')}</div></div></div><div><button class="micro" data-id="${f.id}">Open</button></div>`;
+    favoritesList.appendChild(d);
+    d.querySelector('button').addEventListener('click',()=>{ // jump to card and highlight
+      document.querySelector(`[data-id="${f.id}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});
+    });
+  });
+  favoritesCount.textContent = state.favorites.length;
+}
+
+function renderHistory(){
+  historyList.innerHTML='';
+  state.history.slice().reverse().forEach(h=>{
+    const d=document.createElement('div'); d.className='list-item';
+    d.innerHTML = `<div style="display:flex;gap:10px;align-items:center"><div style="font-weight:700">${escapeHtml(h.title||h.topic||'Idea')}</div><div class="tiny">${new Date(h.when).toLocaleString()}</div></div><div><button class="micro" data-id="${h.id}">View</button></div>`;
+    historyList.appendChild(d);
+    d.querySelector('button').addEventListener('click',()=>{
+      // set result to show
+      state.ideas = [h]; renderCards();
+    });
+  });
+  historyCount.textContent = state.history.length;
+}
+
+/* ===============================
+   Networking: generate ideas (sequential calls when count>1)
+   =============================== */
+async function generateIdeas(){
+  const topic = topicInput.value.trim();
+  if(!topic){ toast('Please enter a topic'); topicInput.focus(); return; }
+
+  const count = parseInt(numSelect.value,10) || 1;
+  const temperature = parseFloat(tempInput.value) || 0.7;
+  generateBtn.disabled = true;
+  generateBtn.textContent = 'Generating...';
+  statusArea.innerHTML = `<div class="tiny">Calling model — this may take a few seconds</div>`;
+
+  // clear old results
+  state.ideas = [];
+  renderCards();
+
+  try {
+    for(let i=0;i<count;i++){
+      statusArea.innerHTML = `<div class="tiny">Generating idea ${i+1} of ${count}…</div>`;
+
+      // we send a structured message wrapper in hope backend supports it; fallback works with plain text
+      const payload = { topic, temperature, count:1, mode:'idea_card' };
+
+      // call backend
+      const res = await fetch(apiUrl, {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const json = await res.json();
+      if(json.error){ toast('Server error: ' + (json.error || 'unknown')); break; }
+
+      // backend returns data.idea as text (earlier server sends { idea: text })
+      const raw = (json.idea || json.ideas || json.result || json.text || '').toString().trim();
+
+      // Try to parse structured output if returned in the form:
+      // Topic: <title>\nIdea: <desc>\nPitch: <...>
+      const parsed = parseIdeaText(raw);
+      // fallback: if parse failed, craft a simple card from raw text
+      const card = {
+        id: uid(),
+        topic,
+        title: parsed.title || (raw.split('\n')[0] || `${topic} idea #${i+1}`),
+        summary: parsed.idea || parsed.summary || raw.slice(0,400),
+        full: raw,
+        score: computeScore(raw, temperature),
+        when: Date.now(),
+        tag: parsed.tag || '',
+      };
+
+      // store to results & history
+      state.ideas.push(card);
+      state.history.push({ id: card.id, topic, title: card.title, full: card.full, when: Date.now() });
+      saveState();
+      renderCards();
+
+      // slight delay between calls to avoid hammering
+      await new Promise(r=>setTimeout(r, 400));
+    }
+
+    toast('Done — view your new ideas below');
+    statusArea.innerHTML = '';
+
+  } catch (err){
+    console.error(err);
+    toast('Network error: ' + err.message);
+    statusArea.innerHTML = `<div style="color:#c33">Error: ${err.message}</div>`;
+  } finally {
+    generateBtn.disabled = false;
+    generateBtn.textContent = '⚡ Generate';
+  }
+}
+
+/* Try to pick title and idea from model text */
+function parseIdeaText(text){
+  const out = {};
+  // common patterns
+  const titleMatch = text.match(/Topic:\s*(.*)/i) || text.match(/Title:\s*(.*)/i);
+  if(titleMatch) out.title = titleMatch[1].trim();
+  const ideaMatch = text.match(/Idea:\s*([\s\S]*)/i);
+  if(ideaMatch){
+    // if Idea contains Pitch or other parts, cut at newline double
+    out.idea = ideaMatch[1].split(/\n{1,2}/)[0].trim();
+  }
+  // pitch
+  const pitchMatch = text.match(/Pitch:\s*([\s\S]*)/i) || text.match(/Elevator Pitch:\s*([\s\S]*)/i);
+  if(pitchMatch) out.pitch = pitchMatch[1].trim();
+
+  // fallback: if no explicit idea, attempt first sentence after title
+  if(!out.idea){
+    const lines = text.split('\n').map(l=>l.trim()).filter(Boolean);
+    if(lines.length>1) out.idea = lines[1];
+    else out.idea = lines[0];
+  }
+
+  // derive tag from keywords
+  for(const mc of categoryMap){
+    for(const kw of mc.keywords){
+      if((text||'').toLowerCase().includes(kw)){
+        out.tag = mc.name; break;
+      }
+    }
+    if(out.tag) break;
+  }
+  return out;
+}
+
+/* ===============================
+   Modal (mini-chat/expand)
+   =============================== */
+const modal = document.getElementById('modal');
+const modalTitle = document.getElementById('modalTitle');
+const modalInput = document.getElementById('modalInput');
+const modalSend = document.getElementById('modalSend');
+const modalClear = document.getElementById('modalClear');
+const modalResponse = document.getElementById('modalResponse');
+let modalContextIdea = null;
+
+function openModal(idea, promptHint='Explain this idea'){
+  modalContextIdea = idea;
+  modalTitle.textContent = `Refine: ${idea.title}`;
+  modalInput.value = promptHint;
+  modalResponse.innerHTML = '';
+  modal.classList.add('show');
+  modalInput.focus();
+}
+document.getElementById('modalClose').addEventListener('click', ()=>{ modal.classList.remove('show'); });
+
+modalClear.addEventListener('click', ()=>{ modalInput.value=''; modalResponse.innerHTML=''; });
+modalSend.addEventListener('click', async ()=>{
+  const q = modalInput.value.trim();
+  if(!q) return;
+  modalResponse.innerHTML = `<div class="tiny">Asking AI…</div>`;
+  try {
+    const payload = { topic: modalContextIdea.title + '\n' + q, temperature: parseFloat(tempInput.value) };
+    const res = await fetch(apiUrl, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    const json = await res.json();
+    if(json.error){ modalResponse.innerHTML = `<div style="color:#c33">${json.error}</div>`; return; }
+    modalResponse.innerHTML = `<pre style="white-space:pre-wrap">${escapeHtml(json.idea || json.result || json.text || 'No reply')}</pre>`;
+  } catch(err){
+    modalResponse.innerHTML = `<div style="color:#c33">Error: ${escapeHtml(err.message)}</div>`;
+  }
+});
+
+/* ===============================
+   Voice input & TTS
+   =============================== */
+const voiceBtn = document.getElementById('voiceBtn');
+let recognizing = false;
+let recognition;
+if('webkitSpeechRecognition' in window || 'SpeechRecognition' in window){
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognition();
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.onstart = ()=>{ recognizing = true; voiceBtn.textContent = '🎤•'; }
+  recognition.onend = ()=>{ recognizing=false; voiceBtn.textContent='🎙️'; }
+  recognition.onresult = (e)=>{ const t = e.results[0][0].transcript; topicInput.value = t; toast('Captured voice input'); }
+  recognition.onerror = (e)=>{ console.warn('speech err',e); toast('Speech error'); recognizing=false; voiceBtn.textContent = '🎙️'; }
+  voiceBtn.addEventListener('click', ()=>{ if(recognizing) recognition.stop(); else recognition.start(); });
+} else {
+  voiceBtn.addEventListener('click', ()=>{ toast('Voice input not supported in this browser'); });
+}
+
+function speakText(txt){
+  if(!('speechSynthesis' in window)){ toast('TTS not supported'); return; }
+  const s = new SpeechSynthesisUtterance(txt);
+  s.rate = 1; s.pitch = 1;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(s);
+}
+
+/* ===============================
+   Export / Download
+   =============================== */
+function downloadTxt(name, text){
+  const blob = new Blob([text], {type:'text/plain'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = (name||'idea')+'.txt';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+exportAllBtn.addEventListener('click', ()=>{
+  if(state.ideas.length===0){ toast('No ideas to export'); return; }
+  const aggregated = state.ideas.map(i=>`Title: ${i.title}\nScore: ${i.score}\nCategory: ${categorize(i.full||i.summary||i.text).cat}\n\n${i.full||i.summary||i.text}\n\n---\n`).join('\n\n');
+  downloadTxt('IdeaForge-export', aggregated);
+});
+
+clearResultsBtn.addEventListener('click', ()=>{ state.ideas=[]; renderCards(); });
+
+clearBtn.addEventListener('click', ()=>{ if(confirm('Clear saved history & favorites?')){ state.history=[]; state.favorites=[]; saveState(); toast('Cleared'); }});
+
+/* ===============================
+   Small helpers
+   =============================== */
+function escapeHtml(s){ if(!s) return ''; return s.replace(/[&<>"']/g, (ch)=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+
+/* ===============================
+   Initialize / wiring
+   =============================== */
+generateBtn.addEventListener('click', generateIdeas);
+topicInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter') generateIdeas(); });
+
+// theme toggle
+const themeBtn = document.getElementById('themeBtn');
+function updateThemeButton(){ themeBtn.textContent = document.body.classList.contains('dark') ? '🌙' : '🌞'; }
+themeBtn.addEventListener('click', ()=>{
+  document.body.classList.toggle('dark');
+  updateThemeButton();
+});
+updateThemeButton();
+
+/* Load saved history/favs */
+renderHistory(); renderFavorites();
+
+/* ===============================
+   Canvas particle background
+   =============================== */
+(function(){
+  const canvas = document.getElementById('bgCanvas');
+  const ctx = canvas.getContext('2d');
+  let w=canvas.width=innerWidth, h=canvas.height=innerHeight;
+  const particles = [];
+  function rnd(min,max){return Math.random()*(max-min)+min;}
+  for(let i=0;i<90;i++) particles.push({x:rnd(0,w), y:rnd(0,h), vx:rnd(-0.3,0.3), vy:rnd(-0.3,0.3), r:rnd(0.8,2.8), hue: rnd(170,290)});
+  function loop(){
+    ctx.clearRect(0,0,w,h);
+    for(const p of particles){
+      p.x += p.vx; p.y += p.vy;
+      if(p.x<0) p.x=w; if(p.x>w) p.x=0;
+      if(p.y<0) p.y=h; if(p.y>h) p.y=0;
+      ctx.beginPath();
+      ctx.fillStyle = `hsla(${p.hue},70%,60%,0.09)`;
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fill();
+    }
+    requestAnimationFrame(loop);
+  }
+  addEventListener('resize', ()=>{ w=canvas.width=innerWidth; h=canvas.height=innerHeight; });
+  loop();
+})();
+
+/* ===============================
+   Page Ready: small demo ideas if none
+   =============================== */
+if(state.history.length===0 && !topicInput.value){
+  topicInput.placeholder = 'Try: "AI for small farms", "study buddy app", "personal finance assistant"';
+  // preload a demo when clicking 'demo' typed
+}
+
+/* ===============================
+   Small security: prevent accidental XSS by not using innerHTML for user data
+   (we escaped above)
+   =============================== */
+
+</script>
+</body>
+</html>
